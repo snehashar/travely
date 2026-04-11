@@ -122,6 +122,7 @@ useEffect(() => {
   socket.on("receive_message", newMessage => {
 
     if (newMessage.sender === userData?._id) return;
+    if (newMessage.receiver !== userData?._id) return;
 
     const activeChatId = selectedChat?._id;
 

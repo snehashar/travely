@@ -63,6 +63,8 @@ function Navbar() {
   useEffect(() => {
     if (!socket || !userData?._id) return;
 
+    socket.emit("user_online", userData._id);
+
     const handleReceive = (msg) => {
       if (
         msg.sender !== userData._id &&

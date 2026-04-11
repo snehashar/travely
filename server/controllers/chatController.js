@@ -159,9 +159,13 @@ export const getUnreadCounts = async (req, res) => {
   try {
     const userId = req.userId;
 
+    const userChats = await chatModel.find({ members: userId }).select('_id');
+    const userChatIds = userChats.map(chat => chat._id);
+
     const unread = await messageModel.aggregate([
       {
         $match: {
+          chatId: { $in: userChatIds },
           seen: false,
           sender: { $ne: new mongoose.Types.ObjectId(userId) }
         }
