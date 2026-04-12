@@ -22,65 +22,88 @@ dotenv.config();
 
 const server = http.createServer(app);
 
+
 const allowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:5174',
-  'http://127.0.0.1:5174',
-  'https://travely-eta.vercel.app'  
+  'http://127.0.0.1:5174'
 ];
-const io = new Server(server,{
-  cors:{
-    origin: allowedOrigins,
-    credentials:true
+
+const corsOptions = {
+  origin: function (origin, callback) {
+    if (
+      !origin ||
+      allowedOrigins.includes(origin) ||
+      origin.endsWith(".vercel.app")
+    ) {
+      callback(null, true);
+    } else {
+      callback(new Error("Not allowed by CORS"));
+    }
+  },
+  credentials: true
+};
+
+app.use(cors(corsOptions));
+
+
+const io = new Server(server, {
+  cors: {
+    origin: function (origin, callback) {
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        origin.endsWith(".vercel.app")
+      ) {
+        callback(null, true);
+      } else {
+        callback(new Error("Socket CORS error"));
+      }
+    },
+    credentials: true
   }
-})
+});
 
 app.use(express.json());
 app.use(cookieParser());
-app.use(cors({
-  origin:allowedOrigins,
-  credentials:true
-}))
 
-app.get("/",(req,res)=>{
-  res.send("Api working")
-})
+app.get("/", (req, res) => {
+  res.send("Api working");
+});
 
-app.use("/api/auth",authRouter);
-app.use("/api/user",userRouter);
-app.use("/api/post",postRouter);
-app.use("/api/chat",chatRouter);
+app.use("/api/auth", authRouter);
+app.use("/api/user", userRouter);
+app.use("/api/post", postRouter);
+app.use("/api/chat", chatRouter);
+
 
 const onlineUsers = {};
 
-io.on("connection",(socket)=>{
+io.on("connection", (socket) => {
 
-  socket.on("user_online", async (userId)=>{
+  socket.on("user_online", async (userId) => {
 
     socket.userId = userId;
+    onlineUsers[userId] = socket.id;
 
-    onlineUsers[userId]=socket.id;
-
-    // (PERSONAL ROOM)
     socket.join(userId);
 
-    await userModel.findByIdAndUpdate(userId,{
-      lastSeen:new Date()
+    await userModel.findByIdAndUpdate(userId, {
+      lastSeen: new Date()
     });
 
-    io.emit("online_users",Object.keys(onlineUsers));
+    io.emit("online_users", Object.keys(onlineUsers));
   });
 
-  socket.on("join_chat",(chatId)=>{
+  socket.on("join_chat", (chatId) => {
     socket.join(chatId);
   });
 
-  socket.on("send_message",async(message)=>{
+  socket.on("send_message", async (message) => {
 
     const chat = await chatModel.findById(message.chatId);
 
-    //  SEND TO ALL MEMBERS (NOT ROOM ONLY)
     chat.members.forEach(memberId => {
       io.to(memberId.toString()).emit("receive_message", message);
     });
@@ -91,12 +114,12 @@ io.on("connection",(socket)=>{
 
     await messageModel.findByIdAndUpdate(
       data.messageId,
-      { delivered:true }
+      { delivered: true }
     );
 
-    io.to(data.senderId.toString()).emit("message_status_updated",{
-      messageId:data.messageId,
-      status:{delivered:true}
+    io.to(data.senderId.toString()).emit("message_status_updated", {
+      messageId: data.messageId,
+      status: { delivered: true }
     });
 
   });
@@ -105,24 +128,24 @@ io.on("connection",(socket)=>{
 
     await messageModel.findByIdAndUpdate(
       data.messageId,
-      { seen:true, delivered:true }
+      { seen: true, delivered: true }
     );
 
-    io.to(data.senderId.toString()).emit("message_status_updated",{
-      messageId:data.messageId,
-      status:{seen:true, delivered:true}
+    io.to(data.senderId.toString()).emit("message_status_updated", {
+      messageId: data.messageId,
+      status: { seen: true, delivered: true }
     });
 
   });
 
-  socket.on("disconnect", async ()=>{
+  socket.on("disconnect", async () => {
 
-    for(const userId in onlineUsers){
+    for (const userId in onlineUsers) {
 
-      if(onlineUsers[userId]===socket.id){
+      if (onlineUsers[userId] === socket.id) {
 
-        await userModel.findByIdAndUpdate(userId,{
-          lastSeen:new Date()
+        await userModel.findByIdAndUpdate(userId, {
+          lastSeen: new Date()
         });
 
         delete onlineUsers[userId];
@@ -130,25 +153,25 @@ io.on("connection",(socket)=>{
       }
     }
 
-    io.emit("online_users",Object.keys(onlineUsers));
+    io.emit("online_users", Object.keys(onlineUsers));
   });
 
 });
 
-const startServer=async()=>{
-  try{
 
-    await connectDB()
+const startServer = async () => {
+  try {
 
-    server.listen(port,()=>{
-      console.log(`Server running on port ${port}`)
-    })
+    await connectDB();
 
+    server.listen(port, () => {
+      console.log(`Server running on port ${port}`);
+    });
+
+  } catch (error) {
+    console.error("Database connection failed:", error);
+    process.exit(1);
   }
-  catch(error){
-    console.error("Database connection failed:",error)
-    process.exit(1)
-  }
-}
+};
 
-startServer()
+startServer();
