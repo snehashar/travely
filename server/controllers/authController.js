@@ -22,14 +22,18 @@ export const register = async (req ,res) =>{
     });
     await  user.save();
     
-    const token = jwt.sign({id : user._id},process.env.JWT_SECRET , {expiresIn : '7d'});
-    res.cookie("token" , token ,{
-      httpOnly : true,
-      secure : process.env.NODE_ENV === 'production',  
-      sameSite : process.env.NODE_ENV ===  'production' ? 'none' : 'strict',
-      maxAge : 7*24*60*60*1000 
+    const token = jwt.sign(
+  { id: user._id },
+  process.env.JWT_SECRET,
+  { expiresIn: "7d" }
+);
 
-    });
+res.cookie("token", token, {
+  httpOnly: true,
+  secure: true,     
+  sameSite: "none",
+  maxAge: 7 * 24 * 60 * 60 * 1000
+});
 
     const mailOptions = {
       from : process.env.SENDER_EMAIL,
@@ -96,12 +100,12 @@ export const login = async (req , res) =>{
       return res.json({success : false , message : 'Invalid password'});
     }
     const token = jwt.sign({id : user._id},process.env.JWT_SECRET , {expiresIn : '7d'});
-    res.cookie("token" , token ,{
-      httpOnly : true,
-      secure : process.env.NODE_ENV === 'production',  
-      sameSite : process.env.NODE_ENV ===  'production' ? 'none' : 'strict',
-      maxAge : 7*24*60*60*1000
-  })
+    res.cookie("token", token, {
+  httpOnly: true,
+  secure: true,      
+  sameSite: "none",    
+  maxAge: 7 * 24 * 60 * 60 * 1000
+});
     return res.json({success : true  })
 
   }
